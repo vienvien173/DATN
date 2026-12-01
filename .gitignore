@@ -1,0 +1,40 @@
+# Python environment
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+.ipynb_checkpoints/
+
+# Security
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# IDE
+.vscode/
+
+# Research data
+dataset/home-credit-default-risk/
+dataset/processed/
+
+# Research notebooks and results
+notebooks/
+results/
+
+# Models
+models/*
+!models/best_model.joblib
+!models/model_config.joblib
+!models/credit_scoring_config.joblib
+
+# Local testing
+test_batch.py
+
+# Temporary files
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+database/test_repository.py
