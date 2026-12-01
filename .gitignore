@@ -1,27 +1,29 @@
-# Python environment
+# Virtual environment
 .venv/
 venv/
+
+# Python cache
 __pycache__/
 *.pyc
 *.pyo
+
+# Jupyter Notebook
 .ipynb_checkpoints/
 
-# Security
+# Database credentials
 .env
 .env.*
 !.env.example
+
+# Streamlit secrets
 .streamlit/secrets.toml
 
 # IDE
 .vscode/
 
-# Research data
+# Dataset
 dataset/home-credit-default-risk/
-dataset/processed/
-
-# Research notebooks and results
-notebooks/
-results/
+dataset/processed/*
 
 # Models
 models/*
@@ -29,12 +31,14 @@ models/*
 !models/model_config.joblib
 !models/credit_scoring_config.joblib
 
-# Local testing
-test_batch.py
+# Large files and individual customer results
+*.npz
+results/model_explanation/customer_explanations.csv
 
-# Temporary files
+# Logs and temporary files
 *.log
 *.tmp
+
+# Operating system
 .DS_Store
 Thumbs.db
-database/test_repository.py
