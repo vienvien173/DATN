@@ -1,0 +1,78 @@
+.stApp {background:#f1f5f9;color:#0f172a;}
+[data-testid="stHeader"] {background:#f1f5f9;}
+.block-container {max-width:1440px;padding:2.8rem 2.4rem 2rem;}
+[data-testid="stSidebar"] {background:#0f172a;border-right:0;}
+[data-testid="stSidebar"] [data-testid="stSidebarContent"] {padding:1.1rem .65rem;}
+[data-testid="stSidebar"] p, [data-testid="stSidebar"] label {color:#cbd5e1 !important;}
+.brand {display:flex;align-items:center;gap:12px;margin:0 0 24px;}
+.brand-icon {background:#2563eb;border-radius:12px;padding:10px;display:flex;}
+.sidebar-brand {font-size:1.3rem;font-weight:700;color:#f1f5f9;}
+.sidebar-sub {color:#a5b4c9;font-size:.8rem;}
+[data-testid="stSidebar"] [role="radiogroup"] {gap:8px;}
+[data-testid="stSidebar"] [role="radiogroup"] label {padding:14px 12px;min-height:50px;border-radius:8px;margin:0;}
+[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {background:#2563eb;}
+[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) p {color:#fff !important;font-weight:600;}
+[data-testid="stSidebar"] [role="radiogroup"] label:hover {background:#24344d;}
+[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked):hover {background:#2563eb;}
+.model-box {background:#1e293b;border-radius:10px;padding:16px;color:#dbe4ef;line-height:1.8;}
+.sidebar-footer {color:#a5b4c9;font-size:.8rem;line-height:1.6;}
+h1 {font-size:1.85rem !important;font-weight:700 !important;color:#0f172a !important;letter-spacing:-.025em;}
+h2 {font-size:1.22rem !important;font-weight:650 !important;} h3 {font-size:1.08rem !important;}
+[data-testid="stMain"] [data-testid="stCaptionContainer"] p {color:#52647b !important;}
+[data-testid="stVerticalBlockBorderWrapper"], [data-testid="stVerticalBlock"] [data-testid="stVerticalBlockBorderWrapper"] {background:#ffffff;border-radius:12px;border-color:#dbe3ed !important;}
+[data-testid="stMetric"] {background:#ffffff;border:1px solid #dbe3ed;border-radius:12px;padding:18px;min-height:108px;}
+[data-testid="stMetricValue"] {font-size:1.65rem !important;font-weight:700;color:#0f172a !important;}
+[data-testid="stMetricValue"] > div {white-space:normal;overflow-wrap:anywhere;}
+.result-card {background:#ffffff;border:1px solid #dbe3ed;border-radius:12px;padding:20px;min-height:116px;}
+.result-label {font-size:.9rem;color:#52647b;margin-bottom:10px;}
+.result-value {font-size:clamp(1.25rem,2vw,2rem);font-weight:700;line-height:1.3;}
+[data-testid="stMain"] button {border-radius:8px;min-height:42px;}
+[data-testid="stMain"] button[kind="primary"], [data-testid="stMain"] button[data-testid="stBaseButton-primary"] {background:#2563eb !important;color:white !important;border:1px solid #2563eb !important;}
+[data-testid="stMain"] button[kind="primary"] p, [data-testid="stMain"] button[data-testid="stBaseButton-primary"] p {color:white !important;}
+[data-testid="stMain"] button[kind="secondary"], [data-testid="stFileUploaderDropzone"] button {background:#ffffff !important;color:#24364b !important;border:1px solid #cbd5e1 !important;}
+[data-testid="stMain"] button[kind="secondary"] p {color:#24364b !important;}
+[data-testid="stMain"] [data-testid="stWidgetLabel"] p {color:#34465e !important;}
+[data-testid="stMain"] [data-baseweb="input"], [data-testid="stMain"] [data-baseweb="select"] > div {background:#ffffff !important;color:#0f172a !important;border-color:#cbd5e1 !important;}
+[data-testid="stMain"] input {color:#0f172a !important;}
+[data-testid="stFileUploaderDropzone"] {background:#edf2f8 !important;border:1px dashed #94a8c1;border-radius:10px;min-height:125px;}
+[data-testid="stFileUploaderDropzone"] * {color:#34465e !important;}
+[data-testid="stDataFrame"], [data-testid="stPlotlyChart"] {border:1px solid #dbe3ed;border-radius:10px;overflow:hidden;background:#ffffff;}
+.risk-track {position:relative;height:14px;background:#dce4ee;border-radius:7px;margin:1.4rem 0 .7rem;}
+.risk-marker {position:absolute;top:-8px;height:30px;width:3px;background:#b91c1c;}
+.risk-fill {height:100%;border-radius:7px;}
+@media(max-width:700px){.block-container{padding-left:1rem;padding-right:1rem;}}
+
+/* Layout and visual hierarchy */
+.block-container {max-width: 1320px; padding: 3.4rem 2.5rem 2.5rem;}
+[data-testid="stSidebar"] [data-testid="stSidebarContent"] {padding: 1.5rem 1rem;}
+.brand {margin-bottom: 2rem;}
+.brand-icon {box-shadow: 0 4px 12px #0003;}
+[data-testid="stSidebar"] [role="radiogroup"] label {transition: background .15s ease;}
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {font-size: .72rem; letter-spacing: .08em; font-weight: 600;}
+[data-testid="stSidebar"] button {color: #e2e8f0;}
+.model-box {border: 1px solid #334155;}
+h1 {font-size: 2rem !important;}
+h2, h3 {color: #1e293b; letter-spacing: -.015em;}
+[data-testid="stMetric"], .result-card {box-shadow: 0 3px 12px #0f172a08;}
+.result-card {border-top: 3px solid #2563eb;}
+.result-label {font-weight: 600;}
+[data-testid="stMain"] button {font-weight: 600; transition: box-shadow .15s ease;}
+[data-testid="stMain"] button:hover {box-shadow: 0 2px 8px #0f172a18;}
+[data-testid="stMain"] [data-baseweb="tab-list"] {gap: 8px;}
+[data-testid="stMain"] [data-baseweb="tab"] {padding: 10px 12px;}
+[data-testid="stMain"] [data-baseweb="tab"]:hover {color: #2563eb;}
+[data-testid="stFileUploaderDropzone"] {background: #eff6ff !important;}
+[data-testid="stExpander"] {background: #ffffff; border-radius: 10px;}
+@media(max-width: 700px) {.block-container {padding: 3rem 1rem 1.5rem;} h1 {font-size: 1.6rem !important;}}
+/* Plotly charts */
+[data-testid="stPlotlyChart"],
+[data-testid="stPlotlyChart"] .js-plotly-plot,
+[data-testid="stPlotlyChart"] .plot-container,
+[data-testid="stPlotlyChart"] .svg-container {
+    background-color: #FFFFFF !important;
+    color-scheme: light;
+}
+
+[data-testid="stPlotlyChart"] .main-svg {
+    background-color: transparent !important;
+}

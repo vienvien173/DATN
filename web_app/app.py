@@ -1,5 +1,6 @@
 from pathlib import Path
 import sys
+import hashlib
 
 import joblib
 import numpy as np
@@ -7,7 +8,7 @@ import pandas as pd
 import streamlit as st
 
 st.set_page_config(
-    page_title="Credit Risk & Scoring",
+    page_title="Credit Risk",
     layout="wide",
     initial_sidebar_state="expanded"
 )
@@ -25,246 +26,19 @@ from database.repository import (
 
 MODELS_DIR = ROOT / "models"
 DATA_DIR = ROOT / "dataset" / "processed"
-DEMO_DIR = ROOT / "dataset" / "demo"
+TEST_DATA = DATA_DIR / "application_test_features.csv"
 
-LOCAL_DATA = DATA_DIR / "application_features.csv"
-DEMO_DATA = DEMO_DIR / "application_demo.csv"
+def load_styles():
+    css_path = ROOT / "assets" / "styles.css"
+    st.markdown(f"<style>{css_path.read_text(encoding='utf-8')}</style>", unsafe_allow_html=True)
 
-IS_DEMO = not LOCAL_DATA.exists()
-DATA_FILE = DEMO_DATA if IS_DEMO else LOCAL_DATA
 
-# ============================================================
-# STYLING – Dark Teal Theme
-# ============================================================
-st.markdown("""
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+load_styles()
 
-:root {
-    --ink: #f1f5f9;
-    --muted: #cbd5e1;
-    --line: #334155;
-    --accent: #0f766e;
-    --accent-hover: #0d5c56;
-    --bg: #0f172a;
-    --card: #1e293b;
-    --sidebar-bg: #0b1929;
-}
 
-html, body, [class*="css"] {
-    font-family: "Inter", "Segoe UI", system-ui, sans-serif;
-}
-
-.stApp {
-    background: var(--bg);
-    color: var(--ink);
-}
-
-[data-testid="stAppViewContainer"] > .main {
-    background: var(--bg);
-}
-
-.block-container {
-    max-width: 1440px;
-    padding-top: 3.5rem;
-    padding-bottom: 3rem;
-}
-
-/* Typography */
-h1 {
-    font-size: 2rem !important;
-    font-weight: 700 !important;
-    letter-spacing: -0.03em !important;
-    color: var(--ink) !important;
-    margin-bottom: 0.2rem !important;
-}
-
-h2, h3 {
-    color: #f1f5f9 !important;
-    font-weight: 600 !important;
-}
-
-h3 {
-    font-size: 1.1rem !important;
-    margin-top: 1.5rem !important;
-}
-
-p, label {
-    color: var(--muted);
-    line-height: 1.5;
-}
-
-/* Sidebar */
-[data-testid="stSidebar"] {
-    background: var(--sidebar-bg) !important;
-    border-right: 1px solid #13253a;
-}
-
-[data-testid="stSidebar"] * {
-    color: #cbd5e1 !important;
-}
-
-[data-testid="stSidebar"] [data-testid="stRadio"] label {
-    font-weight: 500;
-    font-size: 0.92rem;
-}
-
-[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] {
-    gap: 0.3rem;
-}
-
-[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label {
-    padding: 0.6rem 0.8rem;
-    border-radius: 8px;
-    transition: all 0.15s ease;
-}
-
-[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label:has(input:checked) {
-    background: #134e4a;
-    border-left: 3px solid #2dd4bf;
-    color: #ffffff !important;
-}
-
-[data-testid="stSidebar"] hr {
-    border-color: #1e293b;
-}
-
-/* Metric cards */
-[data-testid="stMetric"] {
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    padding: 1.1rem 1.2rem;
-    box-shadow: 0 1px 2px rgba(0,0,0,0.04);
-}
-
-[data-testid="stMetricLabel"] {
-    color: #94a3b8 !important;
-    font-weight: 500;
-    font-size: 0.8rem;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-}
-
-[data-testid="stMetricValue"] {
-    color: #f1f5f9 !important;
-    font-weight: 700;
-    font-size: clamp(1rem, 1.6vw, 1.5rem) !important;
-}
-
-/* Dataframe */
-[data-testid="stDataFrame"] {
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    overflow: hidden;
-}
-
-/* Buttons */
-.stButton > button[kind="primary"],
-.stDownloadButton > button[kind="primary"] {
-    background: var(--accent);
-    border: 1px solid var(--accent);
-    color: white;
-    border-radius: 8px;
-    font-weight: 600;
-    min-height: 2.7rem;
-    box-shadow: 0 2px 5px rgba(15, 118, 110, 0.2);
-    transition: all 0.15s ease;
-}
-
-.stButton > button[kind="primary"]:hover,
-.stDownloadButton > button[kind="primary"]:hover {
-    background: var(--accent-hover);
-    border-color: var(--accent-hover);
-}
-
-.stButton > button,
-.stDownloadButton > button {
-    border-radius: 8px;
-    font-weight: 500;
-}
-
-/* Other */
-[data-testid="stFileUploader"],
-[data-testid="stAlert"],
-[data-testid="stExpander"] {
-    border-radius: 10px;
-}
-
-hr {
-    border-color: var(--line) !important;
-}
-
-/* Custom */
-.section-kicker {
-    font-size: 0.68rem;
-    letter-spacing: 0.14em;
-    font-weight: 700;
-    text-transform: uppercase;
-    color: #94a3b8;
-    margin-bottom: 0.25rem;
-}
-
-.sidebar-brand {
-    font-size: 1.3rem;
-    font-weight: 700;
-    color: #ffffff;
-}
-
-.sidebar-sub {
-    font-size: 0.7rem;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: #94a3b8;
-    margin-top: 0.15rem;
-}
-
-.sidebar-footer {
-    font-size: 0.74rem;
-    color: #94a3b8;
-    line-height: 1.5;
-    margin-top: 1rem;
-}
-
-.model-box {
-    background: #0f2a2a;
-    border: 1px solid #1e3a3a;
-    border-radius: 9px;
-    padding: 0.85rem 1rem;
-    margin: 0.6rem 0 0.2rem 0;
-    font-size: 0.86rem;
-    line-height: 1.5;
-}
-
-.page-header {
-    border-bottom: 1px solid var(--line);
-    padding-bottom: 0.9rem;
-    margin-bottom: 1.4rem;
-}
-
-/* Progress bar */
-.stProgress > div > div {
-    background-color: var(--accent) !important;
-    border-radius: 6px;
-}
-[data-testid="stHeader"] { background: var(--bg) !important; }
-[data-testid="stAlert"] p { color: #f1f5f9 !important; }
-[data-baseweb="input"], [data-baseweb="select"] > div { background: #1e293b !important; border-color: #475569 !important; }
-input, textarea { color: #f1f5f9 !important; background: #1e293b !important; }
-input::placeholder { color: #94a3b8 !important; }
-[data-testid="stNumberInput"] button { color: #cbd5e1 !important; background: #1e293b !important; }
-
-[data-testid="stMetricValue"] > div { white-space: normal !important; overflow-wrap: anywhere; }
-[data-testid="stTable"] { border-radius: 12px; overflow: hidden; }
-[data-testid="stTable"] th, [data-testid="stTable"] td { padding: 0.65rem 0.9rem !important; }
-[data-testid="stTable"] thead { background: #243449; }
-[data-testid="stTable"] tbody tr:nth-child(even) { background: #162235; }
-[data-testid="stCaptionContainer"] p { color: #b0bfd1 !important; }
-[data-testid="stForm"] { background: #131f31; border-color: #334155; padding: 1.25rem; }
-.section-kicker { color: #5eead4; }
-@media (max-width: 700px) { .block-container { padding-left: 1rem; padding-right: 1rem; } }
-</style>
-""", unsafe_allow_html=True)
+def page_header(title, description):
+    st.title(title)
+    st.caption(description)
 
 
 @st.cache_resource
@@ -272,22 +46,57 @@ def load_models():
     return (
         joblib.load(MODELS_DIR / "best_model.joblib"),
         joblib.load(MODELS_DIR / "model_config.joblib"),
-        joblib.load(MODELS_DIR / "credit_scoring_config.joblib"),
     )
 
 
 @st.cache_data
-def load_data():
-    return pd.read_csv(DATA_FILE, low_memory=False)
+def load_data(path, file_mtime, features):
+    df = pd.read_csv(path, low_memory=False)
+    required = ["SK_ID_CURR", *features]
+    missing = [c for c in required if c not in df.columns]
+    if missing:
+        raise ValueError(f"Thiếu cột: {missing}")
+    if df.empty or df["SK_ID_CURR"].isna().any() or df["SK_ID_CURR"].duplicated().any():
+        raise ValueError("Dữ liệu rỗng hoặc mã khách hàng thiếu/trùng")
+    return df[required].copy()
+
+
+def select_customer(prefix):
+    if not TEST_DATA.exists():
+        st.error("Chưa có dataset/processed/application_test_features.csv.")
+        st.stop()
+    with st.container(border=True):
+        st.subheader("Thông tin hồ sơ khách hàng")
+        with st.form(f"{prefix}_lookup", border=False):
+            left, right = st.columns([4, 1], vertical_alignment="bottom")
+            with left:
+                entered = st.number_input("Mã khách hàng (SK_ID_CURR)", min_value=0, step=1,
+                    value=st.session_state.get(f"{prefix}_selected"), placeholder="Ví dụ: 100005")
+            with right:
+                submitted = st.form_submit_button("Tra cứu", type="primary", use_container_width=True)
+        if submitted:
+            st.session_state[f"{prefix}_selected"] = entered
+        customer_id = st.session_state.get(f"{prefix}_selected")
+    if customer_id is None:
+        st.info("Nhập mã khách hàng để bắt đầu.")
+        st.stop()
+    try:
+        df = load_data(str(TEST_DATA), TEST_DATA.stat().st_mtime_ns, tuple(FEATURES))
+    except Exception as exc:
+        st.error(f"Không thể đọc dữ liệu khách hàng: {exc}")
+        st.stop()
+    customer = df.loc[df["SK_ID_CURR"] == customer_id].copy()
+    if customer.empty:
+        st.warning("Không tìm thấy mã khách hàng.")
+        st.stop()
+    return customer_id, customer
 
 
 try:
-    model, config, scoring_config = load_models()
+    model, config = load_models()
     FEATURES = list(config["features"])
     CAT_FEATURES = list(config["cat_features"])
     THRESHOLD = float(config["threshold"])
-    CUTOFFS = np.asarray(scoring_config["cutoffs"], dtype=float)
-    N_GROUPS = len(CUTOFFS) + 1
 
     if not FEATURES or len(FEATURES) != len(set(FEATURES)):
         raise ValueError("Danh sách đặc trưng rỗng hoặc trùng")
@@ -295,40 +104,10 @@ try:
         raise ValueError("Đặc trưng phân loại không nằm trong FEATURES")
     if not 0 < THRESHOLD < 1:
         raise ValueError("Ngưỡng phân loại không hợp lệ")
-    if scoring_config.get("method") != "log_odds":
-        raise ValueError("Phương pháp Credit Score không phải log_odds")
-    if scoring_config["model_name"] != config["model_name"]:
-        raise ValueError("Tên mô hình không khớp")
-    if not np.isclose(float(scoring_config["threshold"]), THRESHOLD):
-        raise ValueError("Ngưỡng phân loại không khớp")
-    if float(scoring_config["base_odds"]) <= 0 or float(scoring_config["pdo"]) <= 0:
-        raise ValueError("Base odds hoặc PDO không hợp lệ")
-    if not 0 < float(scoring_config["eps"]) < 0.5:
-        raise ValueError("EPS không hợp lệ")
-    if not np.isfinite(CUTOFFS).all() or np.any(np.diff(CUTOFFS) <= 0):
-        raise ValueError("Ngưỡng nhóm điểm không hợp lệ")
-    if int(scoring_config.get("n_groups", N_GROUPS)) != N_GROUPS:
-        raise ValueError("Số nhóm điểm không khớp")
 
 except Exception as exc:
     st.error(f"Không thể tải mô hình hoặc cấu hình: {exc}")
     st.stop()
-
-
-def calculate_credit_score(probability):
-    p = float(probability)
-    if not np.isfinite(p) or not 0 <= p <= 1:
-        raise ValueError("Xác suất không hợp lệ")
-    p = float(np.clip(p, float(scoring_config["eps"]), 1 - float(scoring_config["eps"])))
-    factor = float(scoring_config["pdo"]) / np.log(2)
-    score = float(scoring_config["base_score"]) + factor * np.log(
-        ((1 - p) / p) / float(scoring_config["base_odds"])
-    )
-    return int(np.rint(score))
-
-
-def get_score_group(score):
-    return int(np.searchsorted(CUTOFFS, score, side="left") + 1)
 
 
 def prepare_input(customer):
@@ -376,9 +155,9 @@ FEATURE_LABELS = {'AMT_INCOME_TOTAL': 'Thu nhập',
  'BUREAU_DEBT_SUM': 'Tổng dư nợ tín dụng',
  'BUREAU_OVERDUE_SUM': 'Tổng số tiền quá hạn',
  'BUREAU_DEBT_CREDIT_RATIO': 'Tỷ lệ dư nợ trên tổng tín dụng',
- 'BB_MONTH_COUNT': 'Số tháng có lịch sử tín dụng',
- 'BB_DPD_MONTHS': 'Số tháng ghi nhận quá hạn',
- 'BB_DPD_RATIO': 'Tỷ lệ tháng ghi nhận quá hạn',
+ 'BB_MONTH_COUNT': 'Số bản ghi lịch sử theo tháng',
+ 'BB_DPD_MONTHS': 'Số bản ghi tháng quá hạn',
+ 'BB_DPD_RATIO': 'Tỷ lệ bản ghi tháng quá hạn',
  'BB_MONTHS_BALANCE_MEAN': 'Thời điểm ghi nhận tín dụng trung bình',
  'PREV_CNT': 'Số đơn vay trước đây',
  'PREV_REFUSED_CNT': 'Số đơn vay từng bị từ chối',
@@ -455,59 +234,22 @@ def format_profile_value(c, v):
     return f"{v:,.2f}".rstrip("0").rstrip(".").translate(str.maketrans(",.", ".,"))
 
 
-def hypothetical_profile(df):
-    import uuid
-    st.info("Hồ sơ giả định phục vụ nghiên cứu. Tiền tệ theo thang đo gốc dataset, không phải VND. Các thông tin không nhập sẽ để thiếu, không gán bằng 0.")
-    with st.form("hypothetical_form"):
-        st.markdown("**Thông tin cá nhân và tài chính**")
-        a, b = st.columns(2)
-        values = {}
-        for i, (c, default, minimum, maximum) in enumerate([
-            ("AGE_YEARS", 35, 18, 100), ("YEARS_EMPLOYED", 5, 0, 80),
-            ("CNT_CHILDREN", 0, 0, 30), ("CNT_FAM_MEMBERS", 2, 1, 40),
-            ("AMT_INCOME_TOTAL", 180000., 0.01, None), ("AMT_CREDIT", 450000., 0.01, None),
-            ("AMT_ANNUITY", 25000., 0.01, None), ("AMT_GOODS_PRICE", 450000., 0.01, None),
-        ]):
-            with (a if i % 2 == 0 else b):
-                if c == "AGE_YEARS":
-                    values[c] = st.number_input("Độ tuổi (năm)", min_value=minimum, max_value=maximum, value=default, step=1, format="%d", key="hyp_age_integer")
-                elif c == "YEARS_EMPLOYED":
-                    st.markdown("**Thời gian làm việc**")
-                    unknown = st.checkbox("Chưa có thông tin", key="hyp_employed_unknown")
-                    y_col, m_col = st.columns(2)
-                    years = y_col.number_input("Số năm", min_value=0, max_value=80, value=5, step=1, format="%d", key="hyp_employed_years")
-                    months = m_col.number_input("Số tháng", min_value=0, max_value=11, value=0, step=1, format="%d", key="hyp_employed_months")
-                    values[c] = np.nan if unknown else years + months / 12.0
-                else:
-                    values[c] = st.number_input(FEATURE_LABELS[c] + (" (đơn vị gốc)" if c.startswith("AMT_") else ""), min_value=minimum, max_value=maximum, value=default, key="hyp_"+c)
-        for c in CAT_FEATURES:
-            options = [None] + sorted(str(v) for v in df[c].dropna().unique() if str(v) not in ("Missing", "XNA", "Unknown"))
-            values[c] = st.selectbox(FEATURE_LABELS.get(c,c), options, format_func=lambda v: "Chưa có thông tin" if v is None else TRANSLATIONS.get(v,v), key="hyp_"+c)
-        st.markdown("**Điểm đánh giá bên ngoài (không bắt buộc)**")
-        for c in ("EXT_SOURCE_1", "EXT_SOURCE_2", "EXT_SOURCE_3"):
-            values[c] = st.number_input(FEATURE_LABELS[c], min_value=0., max_value=1., value=None, step=0.01, key="hyp_"+c)
-        submitted = st.form_submit_button("Tạo hồ sơ giả định")
-    if submitted:
-        if (pd.notna(values["YEARS_EMPLOYED"]) and values["YEARS_EMPLOYED"] > min(80, values["AGE_YEARS"] - 14)) or values["CNT_CHILDREN"] >= values["CNT_FAM_MEMBERS"]:
-            st.error("Kiểm tra lại thời gian làm việc và số thành viên gia đình.")
-        else:
-            row = {c: np.nan for c in FEATURES}
-            row.update({c: v for c,v in values.items() if v is not None})
-            row["DAYS_EMPLOYED_ANOM"] = np.nan if pd.isna(row["YEARS_EMPLOYED"]) else 0
-            for c,n,d in [("ANNUITY_INCOME_RATIO","AMT_ANNUITY","AMT_INCOME_TOTAL"),("CREDIT_INCOME_RATIO","AMT_CREDIT","AMT_INCOME_TOTAL"),("ANNUITY_CREDIT_RATIO","AMT_ANNUITY","AMT_CREDIT"),("CREDIT_GOODS_RATIO","AMT_CREDIT","AMT_GOODS_PRICE"),("INCOME_PER_PERSON","AMT_INCOME_TOTAL","CNT_FAM_MEMBERS"),("EMPLOYED_AGE_RATIO","YEARS_EMPLOYED","AGE_YEARS")]:
-                row[c] = row[n]/row[d]
-            ext = [row[c] for c in ("EXT_SOURCE_1","EXT_SOURCE_2","EXT_SOURCE_3") if pd.notna(row[c])]
-            row["EXT_SOURCE_MEAN"] = float(np.mean(ext)) if ext else np.nan
-            row["EXT_SOURCE_MIN"] = min(ext) if ext else np.nan
-            cid = "SIM_" + uuid.uuid4().hex
-            row["SK_ID_CURR"] = cid
-            st.session_state.setdefault("hyp_profiles", {})[cid] = pd.DataFrame([row])
-            st.session_state["hyp_current"] = cid
-    cid = st.session_state.get("hyp_current")
-    if cid:
-        st.caption("Hồ sơ chỉ lưu trong phiên hiện tại; có thể chọn lại ở trang mô phỏng. PostgreSQL chỉ lưu kết quả dự báo.")
-        return cid, st.session_state["hyp_profiles"][cid].copy()
-    return None, None
+def safe_ratio(n, d):
+    if pd.isna(n) or pd.isna(d) or not np.isfinite([n, d]).all() or d <= 0:
+        return np.nan
+    return n / d
+
+
+def financial_features(row):
+    pairs = {
+        "ANNUITY_INCOME_RATIO": ("AMT_ANNUITY", "AMT_INCOME_TOTAL"),
+        "CREDIT_INCOME_RATIO": ("AMT_CREDIT", "AMT_INCOME_TOTAL"),
+        "ANNUITY_CREDIT_RATIO": ("AMT_ANNUITY", "AMT_CREDIT"),
+        "CREDIT_GOODS_RATIO": ("AMT_CREDIT", "AMT_GOODS_PRICE"),
+        "INCOME_PER_PERSON": ("AMT_INCOME_TOTAL", "CNT_FAM_MEMBERS"),
+        "EMPLOYED_AGE_RATIO": ("YEARS_EMPLOYED", "AGE_YEARS"),
+    }
+    return {c: safe_ratio(row.get(n, np.nan), row.get(d, np.nan)) for c, (n, d) in pairs.items()}
 
 
 def show_customer_profile(customer):
@@ -524,16 +266,14 @@ def show_customer_profile(customer):
     def display_value(c):
         return format_profile_value(c, row[c])
     st.caption("Các giá trị tài chính giữ nguyên đơn vị gốc của dataset, không quy đổi sang VND. Giá trị thiếu không đồng nghĩa với 0.")
-    for index, (heading, cols) in enumerate(groups.items(), start=1):
+    tabs = st.tabs(list(groups))
+    for tab, (heading, cols) in zip(tabs, groups.items()):
         cols = [c for c in cols if c in FEATURES and c in row.index]
-        if not cols:
-            continue
-        st.markdown(f"### {index}. {heading}")
-        st.table(pd.DataFrame({
-            "Thông tin": [FEATURE_LABELS.get(c, c) for c in cols],
-            "Giá trị": [display_value(c) for c in cols],
-        }).set_index("Thông tin"))
-
+        with tab:
+            st.dataframe(pd.DataFrame({
+                "Thông tin": [FEATURE_LABELS.get(c, c) for c in cols],
+                "Giá trị": [display_value(c) for c in cols],
+            }), hide_index=True, use_container_width=True, height=min(520, 38 + 35 * len(cols)))
 
 
 def show_shap_explanation(x, probability):
@@ -579,17 +319,17 @@ def show_shap_explanation(x, probability):
         texts = [f"{v:+.4f}" if v != 0 else "0.0000" for v in top.SHAP]
         fig = go.Figure(go.Bar(
             x=top.SHAP, y=labels, orientation="h",
-            marker_color=["#f87171" if v > 0 else "#2dd4bf" if v < 0 else "#94a3b8" for v in top.SHAP],
+            marker_color=["#b91c1c" if v > 0 else "#15803d" if v < 0 else "#94a3b8" for v in top.SHAP],
             text=texts, texttemplate="%{text}", textposition="outside", cliponaxis=False, width=0.52,
-            textfont=dict(size=12, color="#f1f5f9"),
+            textfont=dict(size=12, color="#172b4d"),
             hovertemplate="%{y}<br>%{text}<extra></extra>"))
         span = max(float(top.ABS.max()), 0.001)
-        fig.update_layout(template="plotly_dark", paper_bgcolor="#0f172a", plot_bgcolor="#1e293b",
-                          height=850, bargap=0.48, margin=dict(l=40,r=85,t=35,b=75), xaxis_title="Đóng góp SHAP (log-odds)",
+        fig.update_layout(template="plotly_white", paper_bgcolor="#ffffff", plot_bgcolor="#ffffff",
+                          height=650, bargap=0.48, margin=dict(l=40,r=85,t=35,b=75), xaxis_title="Đóng góp SHAP (log-odds)",
                           xaxis=dict(range=[min(0, float(top.SHAP.min())) - span * 0.25,
                                             max(0, float(top.SHAP.max())) + span * 0.25],
-                                     zeroline=True, zerolinecolor="#94a3b8", gridcolor="#334155"),
-                          yaxis=dict(automargin=True, ticklabelstandoff=24, tickfont=dict(size=13)), font=dict(color="#f1f5f9"))
+                                     zeroline=True, zerolinecolor="#94a3b8", gridcolor="#dce5ef"),
+                          yaxis=dict(automargin=True, ticklabelstandoff=24, tickfont=dict(size=13)), font=dict(color="#172b4d"))
         st.markdown("**SHAP Local – 12 đặc trưng đóng góp lớn nhất**")
         st.caption("Thanh đỏ: đóng góp dương (+) · Thanh xanh: đóng góp âm (−)")
         st.plotly_chart(fig, use_container_width=True, theme=None)
@@ -614,56 +354,34 @@ def show_shap_explanation(x, probability):
         if not np.isfinite(data.MEAN_ABS_SHAP).all() or (data.MEAN_ABS_SHAP < 0).any():
             raise ValueError("Giá trị Global không hợp lệ")
         top = data.nlargest(15,"MEAN_ABS_SHAP").iloc[::-1]
-        fig = go.Figure(go.Bar(x=top.MEAN_ABS_SHAP, y=top.FEATURE.map(lambda c: FEATURE_LABELS.get(c,c)), orientation="h", marker_color="#2dd4bf", width=0.52, text=[f"{v:.4f}" for v in top.MEAN_ABS_SHAP], textposition="outside", cliponaxis=False, textfont=dict(color="#f1f5f9", size=12)))
-        fig.update_layout(template="plotly_dark", paper_bgcolor="#0f172a", plot_bgcolor="#1e293b", height=760,
-                          bargap=0.48, margin=dict(l=40,r=85,t=35,b=75), xaxis=dict(range=[0, max(float(top.MEAN_ABS_SHAP.max())*1.25, 0.001)], gridcolor="#334155"), yaxis=dict(automargin=True, ticklabelstandoff=24, tickfont=dict(size=13)), xaxis_title="Trung bình |SHAP|", font=dict(color="#f1f5f9"))
+        fig = go.Figure(go.Bar(x=top.MEAN_ABS_SHAP, y=top.FEATURE.map(lambda c: FEATURE_LABELS.get(c,c)), orientation="h", marker_color="#2563eb", width=0.52, text=[f"{v:.4f}" for v in top.MEAN_ABS_SHAP], textposition="outside", cliponaxis=False, textfont=dict(color="#172b4d", size=12)))
+        fig.update_layout(template="plotly_white", paper_bgcolor="#ffffff", plot_bgcolor="#ffffff", height=650,
+                          bargap=0.48, margin=dict(l=40,r=85,t=35,b=75), xaxis=dict(range=[0, max(float(top.MEAN_ABS_SHAP.max())*1.25, 0.001)], gridcolor="#dce5ef"), yaxis=dict(automargin=True, ticklabelstandoff=24, tickfont=dict(size=13)), xaxis_title="Trung bình |SHAP|", font=dict(color="#172b4d"))
         st.plotly_chart(fig, use_container_width=True, theme=None)
         st.caption("Kết quả lưu từ notebook trên tập Test, không phải riêng hồ sơ hiện tại. File phải được tạo từ đúng phiên bản mô hình đang sử dụng.")
     except Exception as exc:
         st.warning(f"Không thể hiển thị SHAP Global: {exc}")
 
 
+def result_card(column, label, value, color):
+    column.markdown(f'<div class="result-card"><div class="result-label">{label}</div><div class="result-value" style="color:{color}">{value}</div></div>', unsafe_allow_html=True)
+
+
 def show_probability_chart(probability):
     st.markdown("**Xác suất dự báo so với ngưỡng**")
-    st.progress(float(np.clip(probability, 0, 1)))
-    st.write(f"PD = **{probability:.2%}** · Ngưỡng = **{THRESHOLD:.0%}**")
+    color = "#b91c1c" if probability >= THRESHOLD else "#2563eb"
+    st.markdown(f'<div class="risk-track"><div class="risk-fill" style="width:{probability*100:.4f}%;background:{color}"></div><div class="risk-marker" style="left:{THRESHOLD*100:.4f}%"></div></div>', unsafe_allow_html=True)
+    st.markdown(f'<div style="position:relative;height:28px;font-size:.82rem;color:#526674"><span style="position:absolute;left:0">0%</span><span style="position:absolute;left:{THRESHOLD*100:.4f}%;transform:translateX(-50%);color:#b91c1c">{THRESHOLD:.0%}</span><span style="position:absolute;right:0">100%</span></div>', unsafe_allow_html=True)
+    st.caption(f"Xác suất: {probability:.2%} · Vạch đỏ: ngưỡng phân loại")
 
 
-def show_score_chart(score, group):
-    st.markdown("**Vị trí Credit Score theo nhóm**")
-    labels = []
-    for i in range(N_GROUPS):
-        lower = "-∞" if i == 0 else f">{CUTOFFS[i - 1]:g}"
-        upper = "+∞" if i == N_GROUPS - 1 else f"≤{CUTOFFS[i]:g}"
-        labels.append(f"Nhóm {i + 1}: {lower} đến {upper}")
-
-    with st.expander("Chi tiết ngưỡng nhóm điểm"):
-        st.dataframe(
-            pd.DataFrame({
-                "Nhóm": labels,
-                "Điểm khách hàng": [score if i + 1 == group else None for i in range(N_GROUPS)],
-                "Trạng thái": ["Hiện tại" if i + 1 == group else "" for i in range(N_GROUPS)],
-            }),
-            hide_index=True,
-            use_container_width=True,
-        )
-
-
-# ============================================================
 # SIDEBAR
-# ============================================================
 with st.sidebar:
-    if IS_DEMO:
-        st.info(
-            "Chế độ demo: sử dụng 100 khách hàng giả lập. "
-            "Mã khách hàng từ 900001 đến 900100."
-        )
     st.markdown(
-        '<div class="sidebar-brand">CREDIT RISK</div>'
-        '<div class="sidebar-sub">Risk analytics workspace</div>',
+        '<div class="brand"><div class="brand-icon"><svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12L16 3l13 9M5 14h22M8 16v10M16 16v10M24 16v10M4 29h24"/></svg></div><div><div class="sidebar-brand">Credit Risk</div><div class="sidebar-sub">Prediction System</div></div></div>',
         unsafe_allow_html=True,
     )
-    st.divider()
+    st.caption("CHỨC NĂNG")
 
     page = st.radio(
         "Điều hướng",
@@ -698,51 +416,26 @@ with st.sidebar:
     )
 
 
-# ============================================================
-# PAGE 1: DỰ BÁO KHÁCH HÀNG
-# ============================================================
+# DỰ BÁO KHÁCH HÀNG
 if page == "Dự báo khách hàng":
-    st.markdown('<div class="section-kicker">01  ·  DỰ BÁO</div>', unsafe_allow_html=True)
-    st.markdown('<div class="page-header">', unsafe_allow_html=True)
-    st.title("Phân tích rủi ro khách hàng")
-    st.markdown('</div>', unsafe_allow_html=True)
+    page_header("Dự báo rủi ro tín dụng", "Tra cứu hồ sơ, dự báo khả năng gặp khó khăn thanh toán và giải thích kết quả.")
 
-    try:
-        df = load_data()
-        missing_cols = [c for c in ["SK_ID_CURR", *FEATURES] if c not in df.columns]
-        if missing_cols:
-            raise ValueError(f"Thiếu cột: {missing_cols}")
-        if df["SK_ID_CURR"].isna().any() or df["SK_ID_CURR"].duplicated().any():
-            raise ValueError("SK_ID_CURR bị thiếu hoặc trùng")
-    except Exception as exc:
-        st.error(f"Không thể tải dữ liệu khách hàng: {exc}")
-        st.stop()
-
-    mode = st.radio("Nguồn hồ sơ", ["Tra cứu khách hàng", "Nhập hồ sơ giả định"], horizontal=True)
-    if mode == "Nhập hồ sơ giả định":
-        customer_id, customer = hypothetical_profile(df)
-        if customer is None:
-            st.stop()
-        st.warning("Hồ sơ thiếu nhiều đặc trưng lịch sử; kết quả chỉ minh họa, chưa được kiểm chứng độ tin cậy cho kiểu hồ sơ này.")
-    else:
-        customer_id = st.number_input("Mã khách hàng (SK_ID_CURR)", min_value=0, step=1, value=None, key="single_id", placeholder="Ví dụ: 900001" if IS_DEMO else "Ví dụ: 100009")
-        if customer_id is None:
-            st.info("Nhập mã khách hàng để bắt đầu.")
-            st.stop()
-        customer = df.loc[df["SK_ID_CURR"] == customer_id].copy()
-        if customer.empty:
-            st.warning("Không tìm thấy mã khách hàng.")
-            st.stop()
+    customer_id, customer = select_customer("single")
     st.success(f"Hồ sơ #{customer_id}")
-    show_customer_profile(customer)
+    overview = st.columns(3)
+    for col, feature in zip(overview, ["AMT_INCOME_TOTAL", "AMT_CREDIT", "AMT_ANNUITY"]):
+        col.metric(FEATURE_LABELS[feature], format_profile_value(feature, customer.iloc[0][feature]))
+    with st.expander("Chi tiết hồ sơ khách hàng", expanded=False):
+        show_customer_profile(customer)
 
-    st.subheader("2. Dự báo và Credit Score")
+
     if st.button("Phân tích khách hàng", type="primary", use_container_width=True):
+        st.session_state.pop("single_result", None)
         try:
             x = prepare_input(customer)
             probability = float(model.predict_proba(x)[0, 1])
-            score = calculate_credit_score(probability)
-            group = get_score_group(score)
+            if not np.isfinite(probability) or not 0 <= probability <= 1:
+                raise ValueError("Xác suất không hợp lệ")
         except Exception as exc:
             st.error(f"Lỗi dự báo: {exc}")
         else:
@@ -754,85 +447,54 @@ if page == "Dự báo khách hàng":
                     prediction_type="single",
                     risk_probability=probability,
                     predicted_target=prediction,
-                    credit_score=score,
-                    score_group=group,
                 )
                 st.success(f"Đã lưu lịch sử #{record_id}")
             except Exception as db_exc:
                 st.warning(f"Dự báo thành công nhưng chưa lưu được lịch sử: {db_exc}")
 
-            st.divider()
-            st.subheader("Kết quả đánh giá")
+            st.session_state["single_result"] = (customer_id, TEST_DATA.stat().st_mtime_ns, probability)
+    saved = st.session_state.get("single_result")
+    if saved and saved[:2] == (customer_id, TEST_DATA.stat().st_mtime_ns):
+        probability = saved[2]
+        prediction = int(probability >= THRESHOLD)
+        x = prepare_input(customer)
+        st.divider()
+        st.subheader("Kết quả đánh giá")
 
-            a, b, c, d = st.columns(4)
-            a.metric("Xác suất rủi ro", f"{probability:.2%}")
-            b.metric("Credit Score", f"{score}")
-            c.metric("Nhóm điểm", f"{group}/{N_GROUPS}")
-            d.metric("Phân loại", "Rủi ro cao" if prediction else "Rủi ro thấp")
+        a, b, c = st.columns(3)
+        result_card(a, "Xác suất rủi ro", f"{probability:.2%}", "#2563eb")
+        result_card(b, "Phân loại", "Rủi ro cao" if prediction else "Rủi ro thấp", "#b91c1c" if prediction else "#15803d")
+        result_card(c, "Ngưỡng phân loại", f"{THRESHOLD:.2%}", "#0f172a")
 
-            if prediction:
-                st.warning(f"Xác suất {probability:.2%} ≥ ngưỡng {THRESHOLD:.0%}")
-            else:
-                st.success(f"Xác suất {probability:.2%} < ngưỡng {THRESHOLD:.0%}")
+        if prediction:
+            st.warning(f"Xác suất {probability:.2%} ≥ ngưỡng {THRESHOLD:.0%}")
+        else:
+            st.success(f"Xác suất {probability:.2%} < ngưỡng {THRESHOLD:.0%}")
 
+        with st.container(border=True):
             show_probability_chart(probability)
-            show_score_chart(score, group)
-            show_shap_explanation(x, probability)
+        show_shap_explanation(x, probability)
 
-            with st.expander(f"Xem {len(FEATURES)} đặc trưng đầu vào"):
-                st.dataframe(
-                    x.T.rename(columns={x.index[0]: "Giá trị"}),
-                    use_container_width=True,
-                )
+        with st.expander(f"Xem {len(FEATURES)} đặc trưng đầu vào"):
+            st.dataframe(
+                x.T.rename(columns={x.index[0]: "Giá trị"}),
+                use_container_width=True,
+            )
 
 
-# ============================================================
-# PAGE 2: MÔ PHỎNG KỊCH BẢN
-# ============================================================
+# MÔ PHỎNG KỊCH BẢN
 elif page == "Mô phỏng kịch bản":
-    st.markdown('<div class="section-kicker">02  ·  MÔ PHỎNG</div>', unsafe_allow_html=True)
-    st.markdown('<div class="page-header">', unsafe_allow_html=True)
-    st.title("Phân tích kịch bản")
-    st.markdown('</div>', unsafe_allow_html=True)
+    page_header("Phân tích kịch bản", "Điều chỉnh thông tin tài chính và so sánh xác suất trước – sau.")
 
-    st.info("Phân tích giả định, không chứng minh quan hệ nhân quả.")
+    st.caption("Các giá trị tài chính giữ nguyên đơn vị gốc của dữ liệu. Mô phỏng không chứng minh quan hệ nhân quả.")
 
-    try:
-        df = load_data()
-        required_cols = ["SK_ID_CURR", *FEATURES]
-        missing_cols = [c for c in required_cols if c not in df.columns]
-        if missing_cols:
-            raise ValueError(f"Thiếu cột: {missing_cols}")
-        if df["SK_ID_CURR"].isna().any() or df["SK_ID_CURR"].duplicated().any():
-            raise ValueError("SK_ID_CURR thiếu hoặc trùng")
-    except Exception as exc:
-        st.error(f"Không thể tải dữ liệu: {exc}")
-        st.stop()
-
-    profiles = st.session_state.get("hyp_profiles", {})
-    source = st.radio("Nguồn hồ sơ", ["Dữ liệu có sẵn", "Hồ sơ giả định trong phiên"], horizontal=True)
-    if source == "Hồ sơ giả định trong phiên":
-        if not profiles:
-            st.info("Hãy tạo hồ sơ giả định ở trang Dự báo khách hàng trước.")
-            st.stop()
-        customer_id = st.selectbox("Chọn mã hồ sơ", list(profiles))
-        customer = profiles[customer_id].copy()
-        st.warning("Kết quả chỉ minh họa; hồ sơ giả định có thể thiếu lịch sử tín dụng.")
-    else:
-        customer_id = st.number_input("Mã khách hàng (SK_ID_CURR)", min_value=0, step=1, value=None, key="scenario_id", placeholder="Ví dụ: 900001" if IS_DEMO else "Ví dụ: 100009")
-        if customer_id is None:
-            st.info("Nhập mã khách hàng để bắt đầu.")
-            st.stop()
-        customer = df.loc[df["SK_ID_CURR"] == customer_id].copy()
-        if customer.empty:
-            st.warning("Không tìm thấy khách hàng.")
-            st.stop()
+    customer_id, customer = select_customer("scenario")
 
     editable = ["AMT_INCOME_TOTAL", "AMT_CREDIT", "AMT_ANNUITY"]
     labels = {
         "AMT_INCOME_TOTAL": "Thu nhập",
         "AMT_CREDIT": "Số tiền vay",
-        "AMT_ANNUITY": "Khoản thanh toán định kỳ",
+        "AMT_ANNUITY": "Khoản trả góp",
     }
     if any(c not in FEATURES or c not in customer.columns for c in editable):
         st.error("Mô hình không có đủ ba biến cần mô phỏng.")
@@ -850,45 +512,29 @@ elif page == "Mô phỏng kịch bản":
             raise ValueError("Các giá trị tài chính phải lớn hơn 0 và hữu hạn.")
         for c in editable:
             x[c] = float(values[c])
-        ratios = {
-            "ANNUITY_INCOME_RATIO": annuity / income,
-            "CREDIT_INCOME_RATIO": credit / income,
-            "ANNUITY_CREDIT_RATIO": annuity / credit,
-        }
-        for c, v in ratios.items():
+        ratios = financial_features(x.iloc[0])
+        for c in ("ANNUITY_INCOME_RATIO", "CREDIT_INCOME_RATIO", "ANNUITY_CREDIT_RATIO", "INCOME_PER_PERSON", "CREDIT_GOODS_RATIO"):
             if c in FEATURES:
-                x.loc[:, c] = v
-        if "INCOME_PER_PERSON" in FEATURES:
-            if "CNT_FAM_MEMBERS" not in customer.columns:
-                raise ValueError("Thiếu CNT_FAM_MEMBERS.")
-            members = float(customer.iloc[0]["CNT_FAM_MEMBERS"])
-            if not np.isfinite(members) or members <= 0:
-                raise ValueError("CNT_FAM_MEMBERS không hợp lệ.")
-            x.loc[:, "INCOME_PER_PERSON"] = income / members
-        if "CREDIT_GOODS_RATIO" in FEATURES:
-            if "AMT_GOODS_PRICE" not in customer.columns:
-                raise ValueError("Thiếu AMT_GOODS_PRICE.")
-            goods = float(customer.iloc[0]["AMT_GOODS_PRICE"])
-            if not np.isfinite(goods) or goods <= 0:
-                raise ValueError("AMT_GOODS_PRICE không hợp lệ.")
-            x.loc[:, "CREDIT_GOODS_RATIO"] = credit / goods
+                x[c] = ratios[c]
         return x
 
-    st.subheader("1. Điều chỉnh tham số")
-    ranges = {c: (max(0.01, v * 0.5), v * 1.5) for c, v in initial.items()}
-    values = {}
-    for c in editable:
-        lo, hi = ranges[c]
-        if hi <= lo:
-            hi = lo + 1.0
-        values[c] = st.slider(
-            f"{labels[c]} ({c})",
-            min_value=float(lo),
-            max_value=float(hi),
-            value=float(initial[c]),
-            key=f"sensitivity_{customer_id}_{c}",
-            format="%.2f",
-        )
+    controls, comparison = st.columns([1, 2], gap="medium")
+    with controls:
+        st.subheader("Điều chỉnh thông tin tài chính")
+        ranges = {c: (max(0.01, v * 0.5), v * 1.5) for c, v in initial.items()}
+        values = {}
+        for c in editable:
+            lo, hi = ranges[c]
+            if hi <= lo:
+                hi = lo + 1.0
+            values[c] = st.slider(
+                labels[c],
+                min_value=float(lo),
+                max_value=float(hi),
+                value=float(initial[c]),
+                key=f"sensitivity_{customer_id}_{c}",
+                format="%.2f",
+            )
 
     try:
         x_original = prepare_input(customer)
@@ -897,157 +543,128 @@ elif page == "Mô phỏng kịch bản":
             pd.concat([x_original, x_selected], ignore_index=True)
         )[:, 1]
         p_before, p_after = float(p_before), float(p_after)
-        if not np.isfinite([p_before, p_after]).all():
+        if not np.isfinite([p_before, p_after]).all() or not all(0 <= p <= 1 for p in (p_before, p_after)):
             raise ValueError("Xác suất không hợp lệ.")
-        score_before = calculate_credit_score(p_before)
-        score_after = calculate_credit_score(p_after)
-        group_before = get_score_group(score_before)
-        group_after = get_score_group(score_after)
     except Exception as exc:
         st.error(f"Không thể mô phỏng: {exc}")
         st.stop()
 
-    st.subheader("2. Kết quả cập nhật")
-    a, b, c, d = st.columns(4)
-    a.metric(
-        "Xác suất TARGET = 1",
-        f"{p_after:.2%}",
-        f"{(p_after - p_before) * 100:+.2f} điểm %",
-        delta_color="inverse",
-    )
-    b.metric("Credit Score", str(score_after), f"{score_after - score_before:+d}")
-    c.metric("Nhóm điểm", f"{group_after}/{N_GROUPS}")
-    d.metric("Phân loại", "Rủi ro cao" if p_after >= THRESHOLD else "Rủi ro thấp")
-
-    import plotly.graph_objects as go
-
-    # High contrast bar chart
-    fig_compare = go.Figure()
-    fig_compare.add_trace(
-        go.Bar(
-            x=["Ban đầu", "Đang chọn"],
-            y=[p_before * 100, p_after * 100],
-            marker_color=["#64748b", "#0f766e"],
-            name="Xác suất",
-            text=[f"{p_before*100:.2f}%", f"{p_after*100:.2f}%"],
-            textposition="outside",
-            textfont=dict(size=13, color="#f1f5f9"),
+    with comparison:
+        st.subheader("Kết quả cập nhật")
+        a, b, c = st.columns(3)
+        a.metric(
+            "Xác suất rủi ro",
+            f"{p_after:.2%}",
+            f"{(p_after - p_before) * 100:+.2f} điểm %",
+            delta_color="inverse",
         )
-    )
-    fig_compare.add_hline(
-        y=THRESHOLD * 100,
-        line_dash="dash",
-        line_color="#fbbf24",
-        line_width=2,
-        annotation_text=f"Ngưỡng {THRESHOLD:.0%}",
-        annotation_font_color="#fbbf24",
-    )
-    fig_compare.update_layout(
-        title=dict(text="So sánh xác suất rủi ro", font=dict(size=16, color="#f1f5f9")),
-        yaxis_title="Xác suất (%)",
-        showlegend=False,
-        height=390,
-        margin=dict(l=40, r=30, t=60, b=40),
-        template="plotly_dark",
-        paper_bgcolor="#0f172a",
-        plot_bgcolor="#1e293b",
-        font=dict(family="Inter, Segoe UI, Arial", color="#e2e8f0", size=13),
-        bargap=0.4,
-    )
-    fig_compare.update_yaxes(
-        gridcolor="#334155",
-        zeroline=False,
-        tickfont=dict(color="#cbd5e1"),
-        title_font=dict(color="#cbd5e1"),
-    )
-    fig_compare.update_xaxes(
-        tickfont=dict(color="#cbd5e1", size=13),
-    )
-    st.plotly_chart(fig_compare, use_container_width=True, theme=None)
+        b.metric("Xác suất ban đầu", f"{p_before:.2%}")
 
-    st.subheader("3. Đường phân tích độ nhạy")
+        c.metric("Phân loại", "Rủi ro cao" if p_after >= THRESHOLD else "Rủi ro thấp")
 
-    try:
-        for feature in editable:
-            center = float(values[feature])
-            grid = np.linspace(max(0.01, center * 0.5), center * 1.5, 31)
-            rows = []
-            for point in grid:
-                candidate = dict(values)
-                candidate[feature] = float(point)
-                rows.append(make_scenario(candidate))
-            x_grid = pd.concat(rows, ignore_index=True)
-            p_grid = np.asarray(model.predict_proba(x_grid)[:, 1], dtype=float)
-            if not np.isfinite(p_grid).all():
-                raise ValueError(f"Dự báo không hợp lệ cho {feature}")
+        import plotly.graph_objects as go
 
+        fig_compare = go.Figure()
+        fig_compare.add_trace(
+            go.Bar(
+                x=["Ban đầu", "Đang chọn"],
+                y=[p_before * 100, p_after * 100],
+                marker_color=["#64748b", "#15803d"],
+                name="Xác suất",
+                text=[f"{p_before*100:.2f}%", f"{p_after*100:.2f}%"],
+                textposition="outside",
+                textfont=dict(size=13, color="#172b4d"),
+            )
+        )
+        fig_compare.add_hline(
+            y=THRESHOLD * 100,
+            line_dash="dash",
+            line_color="#a16207",
+            line_width=2,
+            annotation_text=f"Ngưỡng {THRESHOLD:.0%}",
+            annotation_font_color="#a16207",
+        )
+        fig_compare.update_layout(
+            title=dict(text="So sánh xác suất rủi ro", font=dict(size=16, color="#172b4d")),
+            yaxis_title="Xác suất (%)",
+            showlegend=False,
+            height=390,
+            margin=dict(l=40, r=30, t=60, b=40),
+            template="plotly_white",
+            paper_bgcolor="#ffffff",
+            plot_bgcolor="#ffffff",
+            font=dict(family="Inter, Segoe UI, Arial", color="#334155", size=13),
+            bargap=0.4,
+        )
+        fig_compare.update_yaxes(
+            gridcolor="#dce5ef",
+            zeroline=False,
+            tickfont=dict(color="#475569"),
+            title_font=dict(color="#475569"),
+        )
+        fig_compare.update_xaxes(
+            tickfont=dict(color="#475569", size=13),
+        )
+        st.plotly_chart(fig_compare, use_container_width=True, theme=None)
+
+    st.subheader("Phân tích độ nhạy")
+    st.caption("Mỗi biểu đồ chỉ điều chỉnh một yếu tố; hai yếu tố tài chính còn lại giữ nguyên theo hồ sơ gốc. Các tỷ lệ liên quan được tính lại. Kết quả không thể hiện quan hệ nhân quả.")
+
+    def format_amount(value):
+        return f"{value:,.2f}".translate(str.maketrans(",.", ".,")).removesuffix(",00")
+
+    def sensitivity_chart(feature):
+        original = initial[feature]
+        selected = values[feature]
+        lo, hi = ranges[feature]
+        grid = np.unique(np.r_[np.linspace(lo, hi, 31), original, selected])
+        rows = []
+        for point in grid:
+            candidate = dict(initial)
+            candidate[feature] = float(point)
+            rows.append(x_original.copy() if point == original else make_scenario(candidate))
+        probabilities = np.asarray(model.predict_proba(pd.concat(rows, ignore_index=True))[:, 1], dtype=float)
+        if not np.isfinite(probabilities).all() or np.any((probabilities < 0) | (probabilities > 1)):
+            raise ValueError("Xác suất dự báo không hợp lệ.")
+        before = float(probabilities[np.flatnonzero(grid == original)[0]])
+        after = float(probabilities[np.flatnonzero(grid == selected)[0]])
+        delta = (after - before) * 100
+        with st.container(border=True):
+            a, b, c = st.columns(3)
+            a.metric("Giá trị ban đầu", format_amount(original))
+            a.caption(f"Rủi ro: {before:.2%}")
+            b.metric("Sau điều chỉnh", format_amount(selected))
+            b.caption(f"Rủi ro: {after:.2%}")
+            c.metric("Chênh lệch rủi ro", f"{delta:+.2f} điểm %")
+            risk = lambda p: "Cao" if p >= THRESHOLD else "Thấp"
+            c.caption(f"Phân loại: {risk(before)} → {risk(after)}")
             fig = go.Figure()
-            fig.add_trace(
-                go.Scatter(
-                    x=grid,
-                    y=p_grid * 100,
-                    mode="lines+markers",
-                    name="Xác suất dự báo",
-                    line=dict(color="#2dd4bf", width=3),
-                    marker=dict(size=5, color="#2dd4bf"),
-                    hovertemplate="%{x:,.0f}<br>PD: %{y:.2f}%<extra></extra>",
-                )
-            )
-            fig.add_hline(
-                y=THRESHOLD * 100,
-                line_dash="dash",
-                line_color="#fbbf24",
-                line_width=2,
-                annotation_text=f"Ngưỡng {THRESHOLD:.0%}",
-                annotation_font_color="#fbbf24",
-            )
-            fig.add_vline(
-                x=center,
-                line_dash="dot",
-                line_color="#64748b",
-                line_width=1.5,
-            )
-            fig.add_trace(
-                go.Scatter(
-                    x=[center],
-                    y=[p_after * 100],
-                    mode="markers",
-                    marker=dict(color="#fbbf24", size=12, line=dict(width=2, color="#fff")),
-                    name="Giá trị đang chọn",
-                )
-            )
-            fig.update_layout(
-                title=dict(
-                    text=f"Độ nhạy theo {labels[feature]}",
-                    font=dict(size=15, color="#f1f5f9")
-                ),
-                xaxis_title=labels[feature],
-                yaxis_title="Xác suất TARGET = 1 (%)",
-                height=420,
-                margin=dict(l=60, r=40, t=60, b=90),
-                legend=dict(orientation="h", y=-0.22, font=dict(size=12)),
-                template="plotly_dark",
-                paper_bgcolor="#0f172a",
-                plot_bgcolor="#1e293b",
-                font=dict(family="Inter, Segoe UI, Arial", color="#e2e8f0", size=13),
-                hovermode="x unified",
-            )
-            fig.update_yaxes(
-                gridcolor="#334155",
-                zeroline=False,
-                tickfont=dict(color="#cbd5e1"),
-                title_font=dict(color="#cbd5e1"),
-            )
-            fig.update_xaxes(
-                gridcolor="#334155",
-                tickfont=dict(color="#cbd5e1"),
-                title_font=dict(color="#cbd5e1"),
-            )
+            upper = min(100, max(float(probabilities.max()) * 100, THRESHOLD * 100) * 1.18 + 1)
+            fig.add_hrect(y0=0, y1=THRESHOLD*100, fillcolor="#15803d", opacity=0.055, line_width=0, layer="below")
+            fig.add_hrect(y0=THRESHOLD*100, y1=upper, fillcolor="#b91c1c", opacity=0.055, line_width=0, layer="below")
+            fig.add_trace(go.Scatter(x=grid, y=probabilities*100, mode="lines+markers", name="Đường độ nhạy", line=dict(color="#52728e", width=2.5), marker=dict(size=4), hovertemplate="Giá trị: %{x:,.2f}<br>Rủi ro: %{y:.2f}%<extra></extra>"))
+            fig.add_hline(y=THRESHOLD*100, line_dash="dash", line_color="#a16207", annotation_text=f"Ngưỡng {THRESHOLD:.0%}", annotation_position="top right", annotation_font_color="#a16207")
+            markers = [(original, before, "Ban đầu", "#2563eb", "circle", "bottom center"), (selected, after, "Sau điều chỉnh", "#b91c1c" if after >= THRESHOLD else "#15803d", "diamond", "top center")]
+            if original == selected:
+                markers = [(original, before, "Ban đầu = Sau điều chỉnh", "#2563eb", "diamond", "top center")]
+            for point, probability, name, color, symbol, position in markers:
+                fig.add_vline(x=point, line_dash="dot", line_color=color, opacity=0.65)
+                fig.add_trace(go.Scatter(x=[point], y=[probability*100], mode="markers+text", name=name, text=[f"{probability:.2%}"], textposition=position, textfont=dict(color=color, size=13), marker=dict(color=color, symbol=symbol, size=12, line=dict(color="#ffffff", width=2)), hovertemplate="Giá trị: %{x:,.2f}<br>Rủi ro: %{y:.2f}%<extra>%{fullData.name}</extra>"))
+            fig.update_layout(template="plotly_white", height=390, margin=dict(l=55,r=30,t=25,b=85), paper_bgcolor="#ffffff", plot_bgcolor="#ffffff", font=dict(family="Inter, Segoe UI, Arial", color="#334155", size=13), separators=",.", legend=dict(orientation="h", y=-0.25), hovermode="closest")
+            fig.update_xaxes(title=f"{labels[feature]} (đơn vị gốc)", range=[lo-(hi-lo)*0.025, hi+(hi-lo)*0.025], tickformat=",.0f", separatethousands=True, gridcolor="#e0e7ef")
+            fig.update_yaxes(title="Xác suất rủi ro (%)", range=[0, upper], ticksuffix="%", gridcolor="#dce5ef", zeroline=False)
             st.plotly_chart(fig, use_container_width=True, theme=None, key=f"chart_{feature}")
-    except Exception as exc:
-        st.error(f"Không thể vẽ đường độ nhạy: {exc}")
 
-    st.subheader("4. So sánh thông tin tài chính")
+    tabs = st.tabs(["Thu nhập", "Số tiền vay", "Khoản trả góp"])
+    for tab, feature in zip(tabs, editable):
+        with tab:
+            try:
+                sensitivity_chart(feature)
+            except Exception as exc:
+                st.error(f"Không thể phân tích độ nhạy: {exc}")
+    st.caption("Kết quả từng tab là mô phỏng riêng lẻ, không nhất thiết bằng kết quả kịch bản tổng thể phía trên.")
+
+    st.subheader("So sánh thông tin tài chính")
     st.dataframe(
         pd.DataFrame({
             "Thông tin": [labels[c] for c in editable],
@@ -1066,65 +683,32 @@ elif page == "Mô phỏng kịch bản":
                 prediction_type="scenario",
                 risk_probability=p_after,
                 predicted_target=int(p_after >= THRESHOLD),
-                credit_score=score_after,
-                score_group=group_after,
             )
             st.success(f"Đã lưu kịch bản #{record_id}")
         except Exception as db_exc:
             st.error(f"Không lưu được kịch bản: {db_exc}")
 
 
-# ============================================================
-# PAGE 3: DỰ BÁO HÀNG LOẠT
-# ============================================================
+# DỰ BÁO HÀNG LOẠT
 elif page == "Dự báo hàng loạt":
-    st.markdown('<div class="section-kicker">03  ·  XỬ LÝ HÀNG LOẠT</div>', unsafe_allow_html=True)
-    st.markdown('<div class="page-header">', unsafe_allow_html=True)
-    st.title("Dự báo hàng loạt")
-    st.markdown('</div>', unsafe_allow_html=True)
+    page_header("Dự báo hàng loạt", "Tải CSV đã xử lý, dự báo nhiều hồ sơ và xuất kết quả.")
 
     MAX_ROWS = 10000
     BATCH_SIZE = 1000
     REQUIRED = list(FEATURES)
 
-    st.subheader("1. Chuẩn bị file CSV")
-    st.write(f"Mô hình yêu cầu **{len(REQUIRED)} đặc trưng**. SK_ID_CURR là tùy chọn.")
-
-    template_columns = ["SK_ID_CURR", *REQUIRED]
-    template_csv = pd.DataFrame(columns=template_columns).to_csv(index=False).encode("utf-8-sig")
-    st.download_button(
-        "Tải mẫu CSV (chỉ có tên cột)",
-        data=template_csv,
-        file_name="credit_risk_template.csv",
-        mime="text/csv",
-    )
-
-    demo_batch_file = DEMO_DIR / "test_batch_demo.csv"
-
-    if demo_batch_file.exists():
-        st.download_button(
-            "Tải dữ liệu kiểm thử (20 khách hàng giả lập)",
-            data=demo_batch_file.read_bytes(),
-            file_name="test_batch_demo.csv",
-            mime="text/csv",
-        )
-
-    with st.expander("Xem danh sách đặc trưng bắt buộc"):
-        st.dataframe(
-            pd.DataFrame({
-                "Đặc trưng": REQUIRED,
-                "Loại": ["Phân loại" if c in CAT_FEATURES else "Số" for c in REQUIRED],
-            }),
-            hide_index=True,
-            use_container_width=True,
-        )
-
-    uploaded = st.file_uploader("Chọn file CSV đã xử lý", type=["csv"], key="batch_csv")
+    with st.container(border=True):
+        st.subheader("Tải dữ liệu khách hàng")
+        st.caption("CSV đã xử lý · Tối đa 10.000 khách hàng mỗi lần")
+        uploaded = st.file_uploader("Chọn file CSV", type=["csv"], key="batch_csv")
+        st.caption(f"File phải chứa đầy đủ {len(REQUIRED)} đặc trưng đầu vào. Mã khách hàng là tùy chọn.")
+    if uploaded is None:
+        with st.container(border=True):
+            st.subheader("Kết quả dự báo")
+            st.caption("Chưa có kết quả. Tải file CSV hợp lệ và chạy dự báo để xem phân bố rủi ro và bảng kết quả.")
 
     if uploaded is not None:
         try:
-            import hashlib
-
             upload_hash = hashlib.sha256(uploaded.getvalue()).hexdigest()
             if st.session_state.get("batch_file_hash") != upload_hash:
                 st.session_state.pop("batch_result", None)
@@ -1132,6 +716,8 @@ elif page == "Dự báo hàng loạt":
                 st.session_state.pop("batch_save_status", None)
                 st.session_state["batch_file_hash"] = upload_hash
 
+            batch_key = upload_hash
+            uploaded.seek(0)
             batch_df = pd.read_csv(
                 uploaded, low_memory=False, dtype={"SK_ID_CURR": "string"}
             )
@@ -1185,7 +771,7 @@ elif page == "Dự báo hàng loạt":
         else:
             st.subheader("2. Chạy dự báo hàng loạt")
             if st.button(
-                "Dự báo và tính Credit Score", type="primary", use_container_width=True
+                "Chạy dự báo", type="primary", use_container_width=True
             ):
                 try:
                     all_probabilities = []
@@ -1198,18 +784,12 @@ elif page == "Dự báo hàng loạt":
                             all_probabilities.append(p)
 
                     probabilities = np.concatenate(all_probabilities)
-                    scores = np.array(
-                        [calculate_credit_score(p) for p in probabilities], dtype=int
-                    )
-                    groups = np.searchsorted(CUTOFFS, scores, side="left") + 1
                     risk_high = probabilities >= THRESHOLD
 
                     results = pd.DataFrame({
                         "SK_ID_CURR": ids.to_numpy(),
                         "PD": probabilities,
                         "PD_PERCENT": np.round(probabilities * 100, 4),
-                        "CREDIT_SCORE": scores,
-                        "SCORE_GROUP": groups,
                         "RISK_PREDICTION": risk_high.astype(int),
                         "RISK_LABEL": np.where(risk_high, "Rủi ro cao", "Rủi ro thấp"),
                     })
@@ -1227,13 +807,13 @@ elif page == "Dự báo hàng loạt":
                         )
 
                     st.session_state["batch_result"] = results
-                    st.session_state["batch_file_name"] = uploaded.name
+                    st.session_state["batch_file_key"] = batch_key
 
                 except Exception as exc:
                     st.error(f"Dự báo hàng loạt thất bại: {exc}")
 
             if (
-                st.session_state.get("batch_file_name") == uploaded.name
+                st.session_state.get("batch_file_key") == batch_key
                 and "batch_result" in st.session_state
             ):
                 results = st.session_state["batch_result"]
@@ -1241,35 +821,34 @@ elif page == "Dự báo hàng loạt":
                 if st.session_state.get("batch_save_status"):
                     st.info(st.session_state["batch_save_status"])
 
-                st.subheader("3. Kết quả dự báo")
+                st.subheader("Kết quả dự báo")
                 a, b, c = st.columns(3)
                 a.metric("Số khách hàng", f"{len(results):,}")
                 b.metric("Rủi ro cao", f"{int(results['RISK_PREDICTION'].sum()):,}")
-                c.metric("Credit Score TB", f"{results['CREDIT_SCORE'].mean():.1f}")
+                c.metric("Rủi ro thấp", f"{int((results['RISK_PREDICTION'] == 0).sum()):,}")
 
-                st.subheader("4. Phân bố dự báo")
-                counts = (
-                    results["RISK_LABEL"]
-                    .value_counts()
-                    .rename_axis("Phân loại")
-                    .to_frame("Số khách hàng")
-                )
-                st.bar_chart(counts)
+                st.subheader("Phân bố dự báo")
+                import plotly.graph_objects as go
+                labels = ["Rủi ro thấp", "Rủi ro cao"]
+                totals = [int((results.RISK_PREDICTION == 0).sum()), int(results.RISK_PREDICTION.sum())]
+                left, right = st.columns(2)
+                fig = go.Figure(go.Pie(labels=labels, values=totals, hole=.65, sort=False,
+                    marker=dict(colors=["#15803d", "#b91c1c"]), textinfo="percent", textposition="inside"))
+                fig.add_annotation(text=f"{len(results):,}<br>Hồ sơ", x=.5, y=.5, showarrow=False, font=dict(size=16))
+                fig.update_layout(template="plotly_white", paper_bgcolor="#ffffff", height=340,
+                    margin=dict(l=20,r=20,t=20,b=20), legend=dict(orientation="h", y=-.08))
+                left.plotly_chart(fig, use_container_width=True, theme=None)
+                histogram = go.Figure(go.Histogram(x=results.PD_PERCENT, xbins=dict(start=0,end=100,size=5), marker_color="#2563eb"))
+                histogram.add_vline(x=THRESHOLD*100, line_dash="dash", line_color="#94631c", annotation_text=f"Ngưỡng {THRESHOLD:.0%}")
+                histogram.update_layout(template="plotly_white", paper_bgcolor="#ffffff", plot_bgcolor="#ffffff", height=340,
+                    margin=dict(l=40,r=20,t=20,b=40), xaxis_title="Xác suất (%)", yaxis_title="Số khách hàng", xaxis=dict(range=[0,100]))
+                right.plotly_chart(histogram, use_container_width=True, theme=None)
 
-                group_counts = (
-                    results["SCORE_GROUP"]
-                    .value_counts()
-                    .reindex(range(1, N_GROUPS + 1), fill_value=0)
-                    .rename_axis("Nhóm điểm")
-                    .to_frame("Số khách hàng")
-                )
-                st.markdown("**Phân bố theo nhóm Credit Score**")
-                st.bar_chart(group_counts)
 
                 st.dataframe(results.rename(columns={
                     "SK_ID_CURR": "Mã khách hàng", "PD": "Xác suất (0–1)",
-                    "PD_PERCENT": "Xác suất (%)", "CREDIT_SCORE": "Điểm tín dụng",
-                    "SCORE_GROUP": "Nhóm điểm", "RISK_PREDICTION": "Nhãn dự báo", "RISK_LABEL": "Phân loại"
+                    "PD_PERCENT": "Xác suất (%)",
+                    "RISK_PREDICTION": "Nhãn dự báo", "RISK_LABEL": "Phân loại"
                 }), hide_index=True, use_container_width=True)
 
                 csv_bytes = results.to_csv(index=False).encode("utf-8-sig")
@@ -1282,16 +861,16 @@ elif page == "Dự báo hàng loạt":
                 )
 
 
-# ============================================================
-# PAGE 4: LỊCH SỬ DỰ BÁO
-# ============================================================
+# LỊCH SỬ DỰ BÁO
 elif page == "Lịch sử dự báo":
-    st.markdown('<div class="section-kicker">04  ·  LỊCH SỬ</div>', unsafe_allow_html=True)
-    st.markdown('<div class="page-header">', unsafe_allow_html=True)
-    st.title("Lịch sử dự báo")
-    st.markdown('</div>', unsafe_allow_html=True)
+    page_header("Lịch sử dự báo", "Tra cứu và xuất các kết quả đã lưu trong PostgreSQL.")
 
-    limit = st.selectbox("Số bản ghi gần nhất", [100, 500, 1000, 5000], index=1)
+    with st.container(border=True):
+        f1, f2, f3 = st.columns([1, 2, 2])
+        limit = f1.selectbox("Số bản ghi gần nhất", [100, 500, 1000, 5000], index=1)
+        customer_query = f2.text_input("Tìm theo mã khách hàng").strip()
+        types = {"Đơn lẻ": "single", "Hàng loạt": "batch", "Kịch bản": "scenario"}
+        selected_types = f3.multiselect("Loại dự báo", list(types), default=list(types))
 
     try:
         history = pd.DataFrame([dict(r) for r in get_prediction_history(limit=limit)])
@@ -1302,12 +881,6 @@ elif page == "Lịch sử dự báo":
     if history.empty:
         st.info("Chưa có lịch sử dự báo.")
     else:
-        customer_query = st.text_input("Tìm theo mã khách hàng").strip()
-        types = {"Đơn lẻ": "single", "Hàng loạt": "batch", "Kịch bản": "scenario"}
-        selected_types = st.multiselect(
-            "Loại dự báo", list(types), default=list(types)
-        )
-
         filtered = history[
             history["prediction_type"].isin([types[t] for t in selected_types])
         ].copy()
@@ -1322,18 +895,20 @@ elif page == "Lịch sử dự báo":
 
         a, b, c = st.columns(3)
         a.metric("Bản ghi hiển thị", f"{len(filtered):,}")
-        b.metric("TARGET = 1", f"{int(filtered['predicted_target'].sum()):,}")
+        b.metric("Dự báo rủi ro cao", f"{int(filtered['predicted_target'].sum()):,}")
         c.metric("Số khách hàng", f"{filtered['customer_id'].nunique():,}")
 
+
         display_history = filtered.copy()
+        display_history["predicted_target"] = display_history["predicted_target"].map({0: "Rủi ro thấp", 1: "Rủi ro cao"})
         display_history["prediction_type"] = display_history["prediction_type"].map({v:k for k,v in types.items()}).fillna(display_history["prediction_type"])
         display_history["risk_probability"] = display_history["risk_probability"].map(lambda v: f"{float(v):.2%}")
         display_history["created_at"] = pd.to_datetime(display_history["created_at"], utc=True, errors="coerce").dt.tz_convert("Asia/Ho_Chi_Minh").dt.strftime("%d/%m/%Y %H:%M:%S")
         st.caption("Thời gian hiển thị theo giờ Việt Nam (UTC+7).")
         st.dataframe(display_history.rename(columns={
             "id":"Mã dự báo", "customer_id":"Mã khách hàng", "prediction_type":"Loại dự báo",
-            "risk_probability":"Xác suất rủi ro", "predicted_target":"Nhãn dự báo",
-            "credit_score":"Điểm tín dụng", "score_group":"Nhóm điểm", "model_name":"Mô hình",
+            "risk_probability":"Xác suất rủi ro", "predicted_target":"Phân loại",
+            "model_name":"Mô hình",
             "version":"Phiên bản", "created_at":"Thời gian"
         }), hide_index=True, use_container_width=True)
 
